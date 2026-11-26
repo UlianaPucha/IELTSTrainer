@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Card, PasswordInput, SegmentedControl, Text, TextInput, Title } from '@mantine/core'
-import { EMAIL_RE, MIN_PASSWORD, login, readAuthDraft, register, saveAuthDraft } from '../auth.js'
-import { isStorageAvailable } from '../storage.js'
+import { EMAIL_RE, MIN_PASSWORD, login, register } from '../auth.js'
+import { readAuthDraft, saveAuthDraft } from '../storage.js'
 
 const MODES = [
   { value: 'login', label: 'Вход' },
@@ -9,21 +9,35 @@ const MODES = [
 ]
 
 const SUBMIT_ERRORS = {
-  invalid: 'Неверный email или пароль',
-  exists: 'Аккаунт с этим email уже есть. Войдите.',
-  unavailable: 'Не удалось войти в этом браузере.',
+  invalid_credentials: 'Неверный email или пароль',
+  email_not_confirmed: 'Подтвердите email по ссылке из письма и попробуйте войти снова.',
+  email_address_not_authorized: 'Отправка писем на этот адрес недоступна. Обратитесь к администратору проекта.',
+  over_email_send_rate_limit: 'Слишком много писем. Попробуйте зарегистрироваться позже.',
+  over_request_rate_limit: 'Слишком много попыток. Попробуйте позже.',
+  signup_disabled: 'Регистрация сейчас закрыта.',
+  weak_password: 'Не удалось принять этот пароль. Выберите более надёжный.',
+  user_already_exists: 'Аккаунт с этим email уже есть. Войдите.',
+  email_exists: 'Аккаунт с этим email уже есть. Войдите.',
 }
 
-// Экран «Вход» (план 08): mock-вход по email и паролю, см. src/auth.js.
-export default function Auth({ onLoggedIn }) {
+function readConfirmationError() {
+  const url = new URL(window.location.href)
+  const hash = new URLSearchParams(url.hash.slice(1))
+  if (url.searchParams.has('error_code') || hash.has('error_code')) {
+    return 'Не удалось завершить подтверждение email. Попробуйте войти или запросите письмо при регистрации.'
+  }
+  return null
+}
+
+export default function Auth() {
   const [mode, setMode] = useState('login')
   const [email, setEmail] = useState(() => readAuthDraft())
   const [password, setPassword] = useState('')
   // Ошибки полей показываются после ухода из поля или нажатия кнопки.
   const [touched, setTouched] = useState({ email: false, password: false })
   const [loading, setLoading] = useState(false)
-  const [submitError, setSubmitError] = useState(null)
-  const [storageOk] = useState(() => isStorageAvailable())
+  const [submitError, setSubmitError] = useState(readConfirmationError)
+  const [confirmationEmail, setConfirmationEmail] = useState(null)
 
   const emailError = EMAIL_RE.test(email.trim()) ? null : 'Введите email в формате name@example.com'
   const passwordError = password.length >= MIN_PASSWORD ? null : 'Пароль — не меньше 8 символов'
@@ -31,11 +45,13 @@ export default function Auth({ onLoggedIn }) {
   function changeMode(next) {
     setMode(next)
     setSubmitError(null)
+    setConfirmationEmail(null)
   }
 
   function changeEmail(value) {
     setEmail(value)
     setSubmitError(null)
+    setConfirmationEmail(null)
     saveAuthDraft(value)
   }
 
@@ -45,13 +61,22 @@ export default function Auth({ onLoggedIn }) {
     if (emailError || passwordError || loading) return
     setSubmitError(null)
     setLoading(true)
-    const result = mode === 'login' ? await login(email, password) : await register(email, password)
-    if (result.user) {
-      onLoggedIn(result.user)
-      return
+    try {
+      const { data, error } = await (mode === 'login' ? login(email, password) : register(email, password))
+      if (error) throw error
+      if (data.session) {
+        saveAuthDraft('')
+      } else if (mode === 'register') {
+        setConfirmationEmail(email.trim())
+        setPassword('')
+        setTouched({ email: false, password: false })
+        setMode('login')
+      }
+    } catch (error) {
+      setSubmitError(SUBMIT_ERRORS[error.code] ?? 'Запрос не выполнен. Проверьте соединение и попробуйте ещё раз.')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
-    setSubmitError(SUBMIT_ERRORS[result.error] ?? SUBMIT_ERRORS.unavailable)
   }
 
   return (
@@ -106,11 +131,6 @@ export default function Auth({ onLoggedIn }) {
             mt={16}
           />
 
-          {!storageOk && (
-            <div className="form-warning" role="status">
-              Браузер не разрешает сохранять данные: вход и слова сохранятся только до перезагрузки страницы.
-            </div>
-          )}
           {submitError && (
             <div className="form-error" role="alert">
               {submitError}
@@ -121,10 +141,11 @@ export default function Auth({ onLoggedIn }) {
             {mode === 'login' ? 'Войти' : 'Создать аккаунт'}
           </Button>
 
-          <Text size="sm" c="dimmed" mt={16}>
-            Демо-вход: личность не проверяется, данные не защищены и хранятся только в этом браузере. Не
-            используйте настоящий пароль.
-          </Text>
+          {confirmationEmail && (
+            <Text size="sm" c="dimmed" mt="md" role="status" style={{ overflowWrap: 'anywhere' }}>
+              Подтвердите email {confirmationEmail} по ссылке из письма. Если аккаунт у вас уже есть, попробуйте войти.
+            </Text>
+          )}
         </form>
       </Card>
     </section>

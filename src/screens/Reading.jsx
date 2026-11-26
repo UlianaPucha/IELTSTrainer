@@ -22,8 +22,10 @@ function splitParagraph(text) {
 
 export default function Reading({
   passage,
-  answers,
-  checked,
+  draft,
+  pendingAnswer,
+  disabled,
+  wordFeedback,
   onAnswer,
   onCheck,
   onRetry,
@@ -43,29 +45,30 @@ export default function Reading({
 
   const paragraphs = useMemo(() => passage.paragraphs.map(splitParagraph), [passage])
 
+  const { answers, checked, score, correctOptions } = draft
   const total = passage.questions.length
   const answeredCount = passage.questions.filter((q) => answers[q.id] !== undefined).length
   const allAnswered = answeredCount === total
-  const score = passage.questions.filter((q) => answers[q.id] === q.answer).length
   const savedByWord = new Map(vocab.map((w) => [w.word.toLowerCase(), w]))
 
   function openWord(id, token, sentence) {
+    if (disabled) return
     const key = token.toLowerCase()
     setPopup({ id, word: key, example: sentence, entry: highlighted[key] || null })
   }
 
   function closePopup() {
-    setPopup(null)
+    if (!wordFeedback) setPopup(null)
   }
 
   // Popover закрывается по Esc, только когда фокус внутри него. После «В словарь»
   // поле ввода исчезает и фокус уходит, поэтому слушаем Esc на уровне окна.
   useEffect(() => {
-    if (!popup) return
+    if (!popup || wordFeedback) return
     const onKey = (e) => e.key === 'Escape' && setPopup(null)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [popup])
+  }, [popup, wordFeedback])
 
   function retry() {
     setPopup(null)
@@ -102,6 +105,8 @@ export default function Reading({
             example={popup.example}
             entry={popup.entry}
             saved={savedByWord.get(popup.word) || null}
+            disabled={disabled}
+            feedback={wordFeedback}
             onAdd={(translation, example) =>
               onAddWord({ word: popup.word, translation, example, passageId: passage.id })
             }
@@ -115,7 +120,7 @@ export default function Reading({
   return (
     <section>
       <div className="toolbar">
-        <Button onClick={onBack}>
+        <Button disabled={disabled} onClick={onBack}>
           ← К текстам
         </Button>
       </div>
@@ -150,14 +155,16 @@ export default function Reading({
             <span className="questions-title">Вопросы</span>
             {checked && (
               <Badge style={{ background: 'var(--surface)', color: 'var(--on-surface)' }}>
-                Правильно {score} из {total}
+                Правильно {score} из {draft.total}
               </Badge>
             )}
           </div>
 
           {passage.questions.map((q, qi) => {
-            const user = answers[q.id]
-            const isRight = user === q.answer
+            const hasPending = !checked && pendingAnswer?.question_id === q.id
+            const user = hasPending ? pendingAnswer.option : answers[q.id]
+            const correct = correctOptions?.[q.id]
+            const isRight = user === correct
             const titleId = `${passage.id}-${q.id}-title`
             return (
               <div key={q.id} className="question">
@@ -186,7 +193,7 @@ export default function Reading({
                     {q.options.map((opt, oi) => {
                       const cls = ['option-tile']
                       if (!checked && user === oi) cls.push('is-selected')
-                      if (checked && oi === q.answer) cls.push('is-correct')
+                      if (checked && oi === correct) cls.push('is-correct')
                       else if (checked && oi === user) cls.push('is-incorrect')
                       else if (checked) cls.push('is-dimmed')
                       return (
@@ -194,7 +201,7 @@ export default function Reading({
                           key={oi}
                           value={String(oi)}
                           withBorder={false}
-                          disabled={checked}
+                          disabled={checked || disabled}
                           className={cls.join(' ')}
                         >
                           <span className="tile-letter">{LETTERS[oi]}</span>
@@ -205,7 +212,7 @@ export default function Reading({
                   </div>
                 </Radio.Group>
                 {checked && !isRight && (
-                  <p className="wrong-hint">Правильный ответ: {LETTERS[q.answer]}</p>
+                  <p className="wrong-hint">Правильный ответ: {LETTERS[correct]}</p>
                 )}
               </div>
             )
@@ -217,8 +224,8 @@ export default function Reading({
       {/* Кнопки только в нижней панели: до проверки — «Проверить», после — разбор */}
       {checked ? (
         <BottomBar mode="reading" split="narrow">
-          <Button onClick={retry}>Пройти ещё раз</Button>
-          <Button variant="primary" onClick={onToVocab}>
+          <Button disabled={disabled} onClick={retry}>Пройти ещё раз</Button>
+          <Button variant="primary" disabled={disabled} onClick={onToVocab}>
             В словарь
           </Button>
         </BottomBar>
@@ -227,7 +234,7 @@ export default function Reading({
           <Text size="sm" c="dimmed">
             Отвечено {answeredCount} из {total}
           </Text>
-          <Button variant="primary" disabled={!allAnswered} onClick={onCheck}>
+          <Button variant="primary" disabled={!allAnswered || disabled} onClick={onCheck}>
             Проверить
           </Button>
         </BottomBar>

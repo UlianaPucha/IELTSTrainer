@@ -294,8 +294,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 32px 32px 48px; }
 }
 .auth-switch .mantine-SegmentedControl-label[data-active] { color: var(--on-surface); }
 
-.form-error,
-.form-warning {
+.form-error {
   margin-top: 16px;
   padding: 10px 14px;
   border-radius: 14px;
@@ -304,13 +303,11 @@ main { max-width: 1160px; margin: 0 auto; padding: 32px 32px 48px; }
   line-height: 1.45;
 }
 .form-error { background: var(--error-soft); color: var(--error-text); }
-.form-warning { background: var(--warning-soft); color: var(--warning); }
-
-/* Окно переноса: белое, без тени, от страницы отделено затемнением */
-.transfer-modal .mantine-Modal-content,
-.transfer-modal .mantine-Modal-header { background: var(--surface); }
-.transfer-modal .mantine-Modal-content { box-shadow: none; }
-.transfer-title.mantine-Modal-title { font-size: 24px; font-weight: 500; line-height: 1.25; }
+.save-affix { pointer-events: none; }
+.save-affix > .save-feedback { margin-inline-start: auto; width: fit-content; pointer-events: auto; }
+.save-feedback { padding: var(--mantine-spacing-sm); border-radius: var(--mantine-radius-md); overflow-wrap: anywhere; }
+.save-feedback:not(.form-error) { background: var(--surface); }
+.word-popover .save-feedback { margin-top: var(--mantine-spacing-sm); }
 
 /* Телефон */
 @media (max-width: 560px) {

@@ -7,7 +7,7 @@ const TOPIC_CLASS = {
   Наука: 'topic-lavender',
 }
 
-export default function PassageList({ passages, results, onOpen }) {
+export default function PassageList({ passages, results, disabled, onOpen }) {
   return (
     <section>
       <div className="toolbar">
@@ -31,9 +31,9 @@ export default function PassageList({ passages, results, onOpen }) {
                 {p.title}
               </Title>
               <Text size="sm" c="dimmed">
-                {r ? `Пройден, лучший результат ${r.best}/${r.total}` : 'Не пройден'}
+                {r ? `Пройден, лучший результат ${r.best}/${r.total}${r.imported ? ' (перенесённый)' : ''}` : 'Не пройден'}
               </Text>
-              <Button onClick={() => onOpen(p.id)}>Читать</Button>
+              <Button disabled={disabled} onClick={() => onOpen(p.id)}>Читать</Button>
             </Card>
           )
         })}

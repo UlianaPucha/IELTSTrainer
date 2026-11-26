@@ -1,31 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button, Card, ColorSwatch, Progress, Text, ThemeIcon, Title } from '@mantine/core'
 import BottomBar from '../components/BottomBar.jsx'
 
 // Перевод длиннее этого числа символов набирается мельче (20 px вместо 28 px).
 const LONG_TRANSLATION = 40
 
-const newSession = (words) => ({ queue: words.map((w) => w.id), answered: 0, known: 0 })
-
-// session — сохранённая сессия { queue: [id слов, которые осталось показать], answered, known }
-// или null (App хранит её в localStorage аккаунта). Сессия живёт до «В словарь» на итоге.
-export default function Flashcards({ vocab, session, onSessionChange, onSetStatus, onBack, onToTexts }) {
-  const [flipped, setFlipped] = useState(false)
+export default function Flashcards({ vocab, session, disabled, onStart, onAnswer, onFinish, onToTexts }) {
+  const [flippedWord, setFlippedWord] = useState(null)
+  const autoStarted = useRef(false)
 
   // Слова, удалённые из словаря, из колоды выпадают.
   const byId = new Map(vocab.map((w) => [w.id, w]))
-  let current = session && { ...session, queue: session.queue.filter((id) => byId.has(id)) }
-  if (current && current.queue.length === 0 && current.answered === 0) current = null
-  // Новая сессия: слова со статусом «учу». Набор фиксируется в начале сессии.
-  const learning = vocab.filter((w) => w.status === 'learning')
-  const fresh = learning.length > 0 ? newSession(learning) : null
-  const active = current ?? fresh
+  const remaining = session?.queue.filter((id) => byId.has(id)) ?? []
+  const active = Boolean(remaining.length || session?.answered)
+  const hasLearning = vocab.some((w) => w.status === 'learning')
+  const startLearning = useEffectEvent(() => onStart(false))
 
-  // Новую сессию сразу сохраняем, чтобы колода не менялась после перезагрузки.
   useEffect(() => {
-    if (!current && fresh) onSessionChange(fresh)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    if (!active && hasLearning && !disabled && !autoStarted.current) {
+      autoStarted.current = true
+      startLearning()
+    }
+  }, [active, hasLearning, disabled])
 
   if (vocab.length === 0) {
     return (
@@ -37,7 +33,7 @@ export default function Flashcards({ vocab, session, onSessionChange, onSetStatu
           <Text c="dimmed" mb={16}>
             Словарь пуст — повторять пока нечего. Добавьте слова из текстов.
           </Text>
-          <Button variant="secondary-on-surface" onClick={onToTexts}>
+          <Button variant="secondary-on-surface" disabled={disabled} onClick={onToTexts}>
             К текстам
           </Button>
         </Card>
@@ -52,15 +48,17 @@ export default function Flashcards({ vocab, session, onSessionChange, onSetStatu
           <Title order={1}>Карточки</Title>
         </div>
         <Card className="empty">
-          <Title order={3}>Все слова в словаре выучены.</Title>
-          <Text c="dimmed" mt={8} mb={20}>
-            Можно повторить их ещё раз или добавить новые слова из текстов.
-          </Text>
+          <Title order={3}>{hasLearning ? 'Повторение слов' : 'Все слова в словаре выучены.'}</Title>
+          {!hasLearning && (
+            <Text c="dimmed" mt={8} mb={20}>
+              Можно повторить их ещё раз или добавить новые слова из текстов.
+            </Text>
+          )}
           <div className="actions" style={{ justifyContent: 'center' }}>
-            <Button variant="primary" onClick={() => onSessionChange(newSession(vocab))}>
-              Повторить все слова
+            <Button variant="primary" disabled={disabled} onClick={() => onStart(!hasLearning)}>
+              {hasLearning ? 'Начать повторение' : 'Повторить все слова'}
             </Button>
-            <Button variant="secondary-on-surface" onClick={onToTexts}>
+            <Button variant="secondary-on-surface" disabled={disabled} onClick={onToTexts}>
               К текстам
             </Button>
           </div>
@@ -69,10 +67,10 @@ export default function Flashcards({ vocab, session, onSessionChange, onSetStatu
     )
   }
 
-  const { queue, answered, known } = active
-  const total = answered + queue.length
+  const { answered, known } = session
+  const total = answered + remaining.length
 
-  if (queue.length === 0) {
+  if (remaining.length === 0) {
     const unknown = answered - known
     const percent = Math.round((known / answered) * 100)
     return (
@@ -113,10 +111,8 @@ export default function Flashcards({ vocab, session, onSessionChange, onSetStatu
           </div>
           <Button
             variant="primary"
-            onClick={() => {
-              onSessionChange(null)
-              onBack()
-            }}
+            disabled={disabled}
+            onClick={onFinish}
           >
             В словарь
           </Button>
@@ -125,13 +121,8 @@ export default function Flashcards({ vocab, session, onSessionChange, onSetStatu
     )
   }
 
-  const card = byId.get(queue[0])
-
-  function answer(isKnown) {
-    onSetStatus(card.id, isKnown ? 'known' : 'learning')
-    onSessionChange({ queue: queue.slice(1), answered: answered + 1, known: known + (isKnown ? 1 : 0) })
-    setFlipped(false)
-  }
+  const card = byId.get(remaining[0])
+  const flipped = flippedWord === card.id
 
   return (
     <section>
@@ -143,7 +134,7 @@ export default function Flashcards({ vocab, session, onSessionChange, onSetStatu
       </div>
 
       {/* key по id: новая карточка появляется сразу лицом вверх, без обратного переворота */}
-      <div key={card.id} className="flashcard" onClick={() => setFlipped(!flipped)}>
+      <div key={card.id} className="flashcard" onClick={() => setFlippedWord(flipped ? null : card.id)}>
         <div className={flipped ? 'flashcard-inner flipped' : 'flashcard-inner'}>
           <div className="face front">
             <div className="flash-word" lang="en">
@@ -165,8 +156,8 @@ export default function Flashcards({ vocab, session, onSessionChange, onSetStatu
       </div>
 
       <BottomBar mode="cards" split="always">
-        <Button onClick={() => answer(false)}>Не знаю</Button>
-        <Button variant="primary" onClick={() => answer(true)}>
+        <Button disabled={disabled} onClick={() => onAnswer(card.id, false)}>Не знаю</Button>
+        <Button disabled={disabled} variant="primary" onClick={() => onAnswer(card.id, true)}>
           Знаю
         </Button>
       </BottomBar>

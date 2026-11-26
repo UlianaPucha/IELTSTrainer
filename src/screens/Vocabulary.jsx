@@ -14,12 +14,12 @@ function TrashIcon() {
   )
 }
 
-export default function Vocabulary({ vocab, onDelete, onReview, onToTexts }) {
+export default function Vocabulary({ vocab, disabled, onDelete, onReview, onToTexts }) {
   return (
     <section>
       <div className="toolbar">
         <Title order={1}>Словарь</Title>
-        <Button variant="primary" onClick={onReview}>
+        <Button variant="primary" disabled={disabled} onClick={onReview}>
           Повторить
         </Button>
       </div>
@@ -29,7 +29,7 @@ export default function Vocabulary({ vocab, onDelete, onReview, onToTexts }) {
           <Text c="dimmed" mb={16}>
             Словарь пуст. Откройте текст и нажмите на слово, чтобы добавить его сюда.
           </Text>
-          <Button variant="secondary-on-surface" onClick={onToTexts}>
+          <Button variant="secondary-on-surface" disabled={disabled} onClick={onToTexts}>
             К текстам
           </Button>
         </Card>
@@ -58,6 +58,7 @@ export default function Vocabulary({ vocab, onDelete, onReview, onToTexts }) {
                   variant="subtle"
                   size={44}
                   className="icon-delete"
+                  disabled={disabled}
                   onClick={() => onDelete(w.id)}
                   aria-label={`Удалить ${w.word}`}
                   title="Удалить"
