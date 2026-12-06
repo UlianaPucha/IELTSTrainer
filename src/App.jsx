@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Affix, Button, Text } from '@mantine/core'
-import { supabase } from './api/supabase.js'
+import { authCallbackCode, supabase } from './api/supabase.js'
 import { EMPTY_DRAFT, asDraft, asView, asWord, loadCards, loadResult, loadTrainer, writeTrainer } from './api/trainer.js'
-import { logout } from './auth.js'
+import { completeAuthLink, isRecoverySession, logout, rememberRecovery } from './auth.js'
 import SaveFeedback from './components/SaveFeedback.jsx'
-import Auth from './screens/Auth.jsx'
+import Auth, { RecoveryPassword } from './screens/Auth.jsx'
 import PassageList from './screens/PassageList.jsx'
 import Reading from './screens/Reading.jsx'
 import Vocabulary from './screens/Vocabulary.jsx'
@@ -28,17 +28,36 @@ function TopBar({ children }) {
 }
 
 export default function App() {
-  const [user, setUser] = useState(undefined)
+  const [session, setSession] = useState(undefined)
+  const [emailLink, setEmailLink] = useState(authCallbackCode ? 'checking' : 'ready')
 
   useEffect(() => {
     if (!supabase) return
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'PASSWORD_RECOVERY') rememberRecovery(next)
+      setSession(next ?? null)
     })
-    return () => subscription.unsubscribe()
+    if (authCallbackCode) {
+      completeAuthLink().then(
+        (next) => {
+          if (!active) return
+          setSession(next)
+          setEmailLink('ready')
+        },
+        () => { if (active) setEmailLink('invalid') },
+      )
+    }
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
   }, [])
 
-  if (user) return <Trainer key={user.id} userId={user.id} />
+  const recovering = isRecoverySession(session)
+  if (session?.user && emailLink === 'ready' && !recovering) {
+    return <Trainer key={session.user.id} userId={session.user.id} />
+  }
 
   return (
     <div className="app">
@@ -46,9 +65,13 @@ export default function App() {
       <main>
         {!supabase ? (
           <p className="form-error" role="alert">Проверьте URL и публичный ключ Supabase в настройках приложения.</p>
-        ) : user === undefined ? (
+        ) : session === undefined || emailLink === 'checking' ? (
           <Text role="status">Проверяем вход…</Text>
-        ) : <Auth />}
+        ) : recovering && emailLink === 'ready' ? (
+          <RecoveryPassword key={session.user.id} session={session} />
+        ) : (
+          <Auth invalidLink={emailLink === 'invalid'} onSignedIn={() => setEmailLink('ready')} />
+        )}
       </main>
     </div>
   )
