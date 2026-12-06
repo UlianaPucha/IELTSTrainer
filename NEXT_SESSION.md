@@ -4,7 +4,7 @@
 
 ---
 
-Продолжаем проект **IELTS Reading Trainer** в папке `C:\Users\Ульяна\Desktop\идз1`. Это React-приложение для подготовки к IELTS Academic Reading и пополнения словаря.
+Продолжаем проект **IELTS Reading Trainer** в локальной папке проекта. Это React-приложение для подготовки к IELTS Academic Reading и пополнения словаря.
 
 **Сначала прочитай целиком:**
 - `CLAUDE.md` — правила проекта;

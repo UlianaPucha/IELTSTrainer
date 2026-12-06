@@ -5,7 +5,7 @@ export const MIN_PASSWORD = 8
 const RECOVERY_KEY = 'ielts.supabase.passwordRecovery'
 let recoverySession = null
 let emailLinkExchange
-const emailReturnUrl = () => new URL('/', window.location.origin).href
+const emailReturnUrl = () => new URL(import.meta.env.BASE_URL, window.location.origin).href
 
 export function login(email, password) {
   return supabase.auth.signInWithPassword({ email: email.trim(), password })
@@ -69,7 +69,7 @@ export function completeAuthLink() {
       }
       return data.session
     } finally {
-      window.history.replaceState(window.history.state, '', '/')
+      window.history.replaceState(window.history.state, '', import.meta.env.BASE_URL)
     }
   })()
   return emailLinkExchange
@@ -101,7 +101,7 @@ export async function leaveRecovery(session) {
       // Сессия уже завершена или сменилась, а старый идентификатор не даёт доступа.
     }
   }
-  window.location.replace('/')
+  window.location.replace(import.meta.env.BASE_URL)
 }
 
 export function logout() {
