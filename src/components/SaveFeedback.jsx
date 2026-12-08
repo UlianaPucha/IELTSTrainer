@@ -1,17 +1,15 @@
 import { Button, Group, Stack, Text } from '@mantine/core'
 
-export default function SaveFeedback({ pending, error, message, onRetry, onDismiss }) {
-  const canRetry = Boolean(error && onRetry)
-  const canDismiss = Boolean(!pending && onDismiss)
+export default function SaveFeedback({ error, message, onRetry, onDismiss }) {
   return (
     <Stack gap="xs" className={error ? 'form-error save-feedback' : 'save-feedback'}>
       <Text size="sm" role={error ? 'alert' : 'status'}>
-        {error || message || (pending ? 'Сохраняем…' : '')}
+        {error || message}
       </Text>
-      {(canRetry || canDismiss) && (
+      {(onRetry || onDismiss) && (
         <Group gap="xs">
-          {canRetry && <Button onClick={onRetry}>Повторить</Button>}
-          {canDismiss && <Button variant={error ? 'secondary' : 'nav'} onClick={onDismiss}>Закрыть</Button>}
+          {onRetry && <Button onClick={onRetry}>Повторить</Button>}
+          {onDismiss && <Button variant={error ? 'secondary' : 'nav'} onClick={onDismiss}>Закрыть</Button>}
         </Group>
       )}
     </Stack>

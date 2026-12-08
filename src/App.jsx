@@ -90,7 +90,7 @@ function Trainer({ userId }) {
   const [loadError, setLoadError] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [save, setSave] = useState(null)
-  const [notice, setNotice] = useState(null)
+  const [notice, setNotice] = useState('')
   const [exit, setExit] = useState(null)
   const busy = useRef(false)
 
@@ -102,12 +102,6 @@ function Trainer({ userId }) {
     )
     return () => controller.abort()
   }, [userId, loadAttempt])
-
-  useEffect(() => {
-    if (!notice?.saved) return
-    const timer = setTimeout(() => setNotice(null), 2400)
-    return () => clearTimeout(timer)
-  }, [notice])
 
   async function leave() {
     if (busy.current) return
@@ -127,7 +121,7 @@ function Trainer({ userId }) {
   async function execute(job) {
     if (busy.current) return
     busy.current = true
-    setNotice(null)
+    setNotice('')
     setSave({ job })
     try {
       if (!job.confirmed) {
@@ -137,7 +131,6 @@ function Trainer({ userId }) {
       const update = await job.apply(job.response)
       setData(update)
       setSave(null)
-      setNotice({ saved: true, text: 'Сохранено.' })
     } catch (error) {
       if (!job.confirmed && error.code === 'P0001' && CONFLICTS.has(error.message)) {
         try {
@@ -148,13 +141,12 @@ function Trainer({ userId }) {
 
           if (job.action === 'reading.answer' && current.answers[questionId] === option) {
             setSave(null)
-            setNotice({ saved: true, text: 'Сохранено.' })
           } else if (job.action === 'reading.answer' && !current.checked) {
             job.payload = { ...job.payload, revision: current.revision }
             setSave({ job, error: 'Ответы изменились в другой вкладке. Проверьте выбор и повторите сохранение.' })
           } else {
             setSave(null)
-            setNotice({ text: 'Данные обновились в другой вкладке. Проверьте текущее состояние и повторите действие.' })
+            setNotice('Данные обновились в другой вкладке. Проверьте текущее состояние и повторите действие.')
           }
           return
         } catch {
@@ -162,7 +154,7 @@ function Trainer({ userId }) {
         }
       }
       const message = job.confirmed
-        ? 'Сохранено. Не удалось обновить экран. Повторите загрузку данных.'
+        ? 'Не удалось обновить экран. Нажмите «Повторить», чтобы загрузить данные.'
         : 'Не удалось подтвердить сохранение. Проверьте соединение и повторите попытку.'
       setSave({ job, error: message })
     } finally {
@@ -233,12 +225,11 @@ function Trainer({ userId }) {
   const pendingAnswer = save?.job.action === 'reading.answer' && save.job.payload.passage_id === passage?.id
     ? save.job.payload
     : null
-  const savingWord = save?.job.action === 'vocab.add' && reading
+  const savingWord = save?.job.action === 'vocab.add' && Boolean(reading)
   const isListActive = screen === 'list' || screen === 'reading'
   const isVocabActive = screen === 'vocab' || screen === 'cards'
-  const feedback = save ? (
+  const feedback = save?.error ? (
     <SaveFeedback
-      pending={!save.error}
       error={save.error}
       onRetry={() => void execute(save.job)}
       onDismiss={save.job.confirmed ? undefined : () => setSave(null)}
@@ -283,6 +274,7 @@ function Trainer({ userId }) {
             draft={draft}
             pendingAnswer={pendingAnswer}
             disabled={locked}
+            savingWord={savingWord}
             wordFeedback={savingWord ? feedback : null}
             onAnswer={(questionId, option) => changeReading('reading.answer', { question_id: questionId, option })}
             onCheck={() => changeReading('reading.check')}
@@ -306,7 +298,7 @@ function Trainer({ userId }) {
       {(floatingFeedback || notice) && (
         <Affix position={SAVE_POSITION} className="save-affix">
           {floatingFeedback ?? (
-            <SaveFeedback message={notice.text} onDismiss={notice.saved ? undefined : () => setNotice(null)} />
+            <SaveFeedback message={notice} onDismiss={() => setNotice('')} />
           )}
         </Affix>
       )}

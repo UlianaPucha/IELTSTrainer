@@ -25,6 +25,7 @@ export default function Reading({
   draft,
   pendingAnswer,
   disabled,
+  savingWord,
   wordFeedback,
   onAnswer,
   onCheck,
@@ -58,17 +59,17 @@ export default function Reading({
   }
 
   function closePopup() {
-    if (!wordFeedback) setPopup(null)
+    if (!savingWord) setPopup(null)
   }
 
   // Popover закрывается по Esc, только когда фокус внутри него. После «В словарь»
   // поле ввода исчезает и фокус уходит, поэтому слушаем Esc на уровне окна.
   useEffect(() => {
-    if (!popup || wordFeedback) return
+    if (!popup || savingWord) return
     const onKey = (e) => e.key === 'Escape' && setPopup(null)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [popup, wordFeedback])
+  }, [popup, savingWord])
 
   function retry() {
     setPopup(null)
@@ -106,6 +107,7 @@ export default function Reading({
             entry={popup.entry}
             saved={savedByWord.get(popup.word) || null}
             disabled={disabled}
+            closeDisabled={savingWord}
             feedback={wordFeedback}
             onAdd={(translation, example) =>
               onAddWord({ word: popup.word, translation, example, passageId: passage.id })

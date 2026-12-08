@@ -117,13 +117,16 @@ describe('L3. Повтор записи после сбоя', () => {
     clickButton('В словарь')
     clickButton('В словарь')
     expect(writeTrainer).toHaveBeenCalledOnce()
-    expect(screen.queryByText('Сохранено.')).toBeNull()
+    expect(screen.queryByText(/^Сохраняем/)).toBeNull()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByRole('textbox', { name: 'Ваш перевод' }).value).toBe('  крыши  ')
     await act(async () => pending.reject(new Error('offline')))
     expect(screen.getByRole('textbox', { name: 'Ваш перевод' }).value).toBe('  крыши  ')
-    expect(screen.queryByText('Сохранено.')).toBeNull()
+    expect(screen.getByRole('alert').textContent).toMatch(/Не удалось подтвердить сохранение/)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Повторить', exact: true }))
-    expect(await screen.findByText('Сохранено.')).toBeTruthy()
+    expect(await screen.findByText('✓ В словаре · учу')).toBeTruthy()
+    expect(screen.queryByText(/^Сохранено/)).toBeNull()
     expect(writeTrainer.mock.calls[0]).toEqual(writeTrainer.mock.calls[1])
     expect(writeTrainer.mock.calls[1][2]).toMatchObject({ word: 'rooftops', translation: 'крыши' })
   })
@@ -138,8 +141,10 @@ describe('L3. Повтор записи после сбоя', () => {
 
     clickButton('Проверить')
     expect((await screen.findByRole('alert')).textContent).toMatch(/Не удалось обновить экран/)
+    expect(screen.queryByText(/^Сохранено/)).toBeNull()
     clickButton('Повторить')
     expect(await screen.findByText('Правильно 2 из 2')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(writeTrainer).toHaveBeenCalledOnce()
     expect(loadResult.mock.calls).toEqual([['account-a', 'one'], ['account-a', 'one']])
   })
@@ -153,8 +158,8 @@ describe('L4. Конфликты ревизий в клиенте', () => {
 
     chooseGardens()
 
-    expect(await screen.findByText('Сохранено.')).toBeTruthy()
-    expect(screen.getByText('Отвечено 1 из 2')).toBeTruthy()
+    expect(await screen.findByText('Отвечено 1 из 2')).toBeTruthy()
+    expect(screen.queryByText(/^Сохранено/)).toBeNull()
     expect(loadTrainer).toHaveBeenCalledTimes(2)
     expect(writeTrainer).toHaveBeenCalledOnce()
   })
@@ -170,7 +175,8 @@ describe('L4. Конфликты ревизий в клиенте', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/Ответы изменились в другой вкладке/)
     expect(screen.getByRole('radio', { name: /Gardens/ }).getAttribute('aria-checked')).toBe('true')
     clickButton('Повторить')
-    expect(await screen.findByText('Сохранено.')).toBeTruthy()
+    expect(await screen.findByText('Отвечено 1 из 2')).toBeTruthy()
+    expect(screen.queryByText(/^Сохранено/)).toBeNull()
     expect(writeTrainer.mock.calls[1]).toEqual(['account-a', 'reading.answer', {
       passage_id: 'one', question_id: 'q1', option: 0, revision: 'r2',
     }])

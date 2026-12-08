@@ -4,7 +4,7 @@ import { Badge, Button, CloseButton, Text, TextInput } from '@mantine/core'
 // Содержимое попапа слова. Позицию и закрытие по клику мимо / Esc даёт Popover из Mantine.
 // entry — готовая запись для подсвеченного слова, иначе null (перевод вводит пользователь).
 // saved — запись из словаря, если слово уже сохранено.
-export default function WordPopup({ word, example, entry, saved, disabled, feedback, onAdd, onClose }) {
+export default function WordPopup({ word, example, entry, saved, disabled, closeDisabled, feedback, onAdd, onClose }) {
   const [translation, setTranslation] = useState('')
 
   function handleAdd(e) {
@@ -22,7 +22,7 @@ export default function WordPopup({ word, example, entry, saved, disabled, feedb
     <form onSubmit={handleAdd}>
       <div className="popup-head">
         <strong lang="en">{word}</strong>
-        <CloseButton size={44} radius="xl" disabled={Boolean(feedback)} onClick={onClose} aria-label="Закрыть" />
+        <CloseButton size={44} radius="xl" disabled={closeDisabled} onClick={onClose} aria-label="Закрыть" />
       </div>
 
       {shownTranslation ? (
