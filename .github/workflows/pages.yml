@@ -88,6 +88,10 @@ jobs:
           name: ${{ env.PAGES_ARTIFACT }}
           path: dist
 
+      # Список артефактов Pages может обновиться с задержкой (actions/deploy-pages#451).
+      - name: Дождаться появления сборки в GitHub Pages
+        run: sleep 60
+
       - name: Выпустить сайт
         id: deployment
         uses: actions/deploy-pages@v5
