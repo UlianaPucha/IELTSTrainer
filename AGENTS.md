@@ -22,13 +22,14 @@
 | Установка | `npm install` | — |
 | Разработка | `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort` | http://127.0.0.1:5173 |
 | Локальные тесты (например, на Node.js 26) | `npm test` | — |
+| Браузерный smoke-тест | `npm run test:smoke` | https://ulianapucha.github.io/IELTSTrainer/ |
 | Сборка | `npm run build` | папка `dist/` |
 | Проверка сборки | `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` | http://127.0.0.1:4173 |
 
 - В Claude Code открывать корень проекта и запускать через `.claude/launch.json` (`ielts-dev`, `ielts-preview`), а не командой в терминале.
 - Только `127.0.0.1`, не `localhost`: встроенный браузер не открывает `localhost`.
 - Если 5173 занят сервером другой сессии, не останавливать его. Запустить свой на другом порту и сказать пользователю, на каком.
-- [.github/workflows/pages.yml](.github/workflows/pages.yml) проверяет PR в `main` и выпускает GitHub Pages после успешной проверки push в `main`. Базовый путь публикации — `/IELTSTrainer/`.
+- [.github/workflows/pages.yml](.github/workflows/pages.yml) проверяет PR в `main`, выпускает GitHub Pages после успешной проверки push в `main` и запускает smoke-тест после публикации. Базовый путь публикации — `/IELTSTrainer/`.
 
 ## 3. Особенности проекта
 
@@ -55,6 +56,7 @@
 - **Шрифты:** Manrope — заголовки и интерфейс, Inter — только абзацы текста IELTS (Google Fonts в `index.html`).
 - **Тень попапа** — `--word-popover-shadow` (имя `--popover-shadow` занято Mantine). Попап не должен уходить под `BottomBar`: у `Popover` стоят `middlewares` с `padding`.
 - **Тесты:** A1–A4 и L1–L16 плана 12 в `tests/` запускаются через Vitest. SQL-тесты применяют миграции в PGlite в памяти. Проверка двух соединений запускает временный PostgreSQL на `127.0.0.1` со свободным портом. Расширение набора выполняется по согласованному плану.
+- **Smoke-тест:** отдельный запуск Playwright из `smoke/`, в чистом контексте Chromium на GitHub Pages. Установка браузера, переменные аккаунта и отчёт описаны в [плане 12](plans/12-testing.md#локальный-запуск-smoke-теста).
 - **Git:** коммитить только после явного подтверждения пользователя, никуда не пушить. `dist/` — результат сборки, вручную не править.
 
 ## 4. Что проверить после доработки

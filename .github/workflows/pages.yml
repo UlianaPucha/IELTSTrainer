@@ -45,6 +45,8 @@ jobs:
     needs: checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     env:
       PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
     permissions:
@@ -91,3 +93,35 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT }}
+
+  smoke:
+    name: Smoke-тест
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Настроить Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Установить зависимости
+        run: npm ci
+
+      - name: Установить Chromium
+        run: npx playwright install --with-deps chromium --only-shell
+
+      - name: Запустить Playwright на опубликованном сайте
+        env:
+          SMOKE_BASE_URL: ${{ needs.deploy.outputs.page_url }}
+          SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
+          SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
+        run: |
+          : "${SMOKE_BASE_URL:?Deploy did not provide the Pages URL}"
+          : "${SMOKE_TEST_EMAIL:?Add the SMOKE_TEST_EMAIL repository secret}"
+          : "${SMOKE_TEST_PASSWORD:?Add the SMOKE_TEST_PASSWORD repository secret}"
+          npm run test:smoke
